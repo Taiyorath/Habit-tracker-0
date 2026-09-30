@@ -35,7 +35,28 @@ If you are reading this:
 
 ---
 
-## 📸 Overview & Visual Showcase
+## 📸 Real Application Screenshots & Visual Showcase
+
+> **100% Real Live Screenshots captured directly from the production application running on Desktop & Mobile.**
+
+### 🖥️ Desktop Master Dashboard
+![Daily Habits Master Dashboard](pics/real_desktop_dashboard.png)
+*Full 31-day spreadsheet matrix with sticky headers, live Chart.js daily area curve, today's completion donut, weekly comparison bar chart, and top 5 habits leaderboard.*
+
+---
+
+### 📅 Weekly Macro Habits & Goals Dashboard
+![Desktop Weekly Habits View](pics/real_desktop_weekly.png)
+*Dedicated 5-week tracking grid with overall monthly completion donut, week-by-week progress bars, and top weekly habits.*
+
+---
+
+### ⚙️ Modals & Authentication Overlay
+| ➕ Add / Edit Habit Modal | 🔐 Authentication & Cloud Sync |
+| :---: | :---: |
+| ![Add Habit Modal](pics/real_desktop_modal.png) | ![Auth Screen](pics/real_desktop_auth.png) |
+
+---
 
 ![Daily & Weekly Habit Tracker Cover](pics/The_daily_weekly_habit_tracker_by_smart_kit_designs.webp)
 
@@ -46,6 +67,7 @@ The **Daily & Weekly Habit Tracker** blends the precision of modern spreadsheets
 ## 📑 Table of Contents
 
 - [The Story Behind This Project](#-the-story-behind-this-project-a-personal-transformation-journey)
+- [Real Application Screenshots & Visual Showcase](#-real-application-screenshots--visual-showcase)
 - [Key Features](#-key-features)
 - [Visual Feature Walkthrough (All Pics)](#-visual-feature-walkthrough)
   - [1. Unlock Your Best Self](#1-unlock-your-best-self)
@@ -142,18 +164,34 @@ The **Daily & Weekly Habit Tracker** blends the precision of modern spreadsheets
 
 ## 📱 Mobile-First Experience
 
-This web application has been meticulously engineered for smartphone and tablet screens:
+This web application has been meticulously engineered for smartphone and tablet screens (tested across iPhone, iPad, Pixel, and Galaxy viewports):
+
+### 📲 Real Mobile Interface Screenshots
+
+| 1. Mobile Day Checklist View | 2. Mobile Weekly Habits View |
+| :---: | :---: |
+| ![Mobile Day View](pics/real_mobile_dashboard.png) | ![Mobile Weekly Habits](pics/real_mobile_weekly.png) |
+| *Touch checklist with day navigator & live completion track* | *Week filter chips, mini donuts & weekly checklists* |
+
+| 3. Mobile Analytics Dashboard | 4. Mobile Controls Drawer |
+| :---: | :---: |
+| ![Mobile Analytics](pics/real_mobile_charts.png) | ![Mobile Options Drawer](pics/real_mobile_options.png) |
+| *Collapsible charts with donut & area trendlines* | *Quick date/month picker & Save/Reset buttons* |
+
+---
+
+### 🌟 Responsive Mobile Highlights
 
 | Mobile Feature | Description |
 | :--- | :--- |
-| **Day Checklist View** | Touch-friendly cards with large 24px tap-target checkboxes, streak indicators (`🔥 5d`), and direct edit/delete controls. |
+| **Day Checklist View** | Touch-friendly cards with large 24px tap-target checkboxes, streak indicators (`🔥 5d`), multi-line wrapped habit titles, and direct edit/delete controls. |
 | **Day Navigator** | Fast `< Prev Day` and `Next Day >` buttons with a **Today** quick button and real-time completion bar. |
 | **View Switcher** | 1-tap toggle between **Day View** and the full 31-day **Sheet View**. |
-| **Jump to Today** | Auto-scrolls the horizontal matrix table straight to today's active column. |
+| **Sticky Spreadsheet Matrix** | Habit Name and Edit Action columns remain locked in place while swiping horizontally through days 1–31. |
 | **Collapsible Controls Drawer** | Keeps the mobile header clean by neatly collapsing Date, Year, Month, Save, and Reset selectors behind an **Options** button. |
-| **Bottom Navigation Bar** | Sleek glassmorphic bottom bar providing instant switching between **Daily**, **Weekly**, **Charts**, and **Settings**. |
+| **Bottom Navigation Bar** | Sleek glassmorphic bottom bar providing instant switching between **Daily**, **Weekly**, **Charts**, and **Options**. |
 | **Weekly Filter Chips** | Horizontal scrollable filter chips (`All Weeks`, `Week 1`, `Week 2`...) to focus on a single week without endless scrolling. |
-| **iOS Safari Optimized** | Form inputs scaled to `16px` to prevent unwanted auto-zooming on iPhone devices. |
+| **iOS Safari Optimized** | Form inputs scaled to `16px` to prevent unwanted auto-zooming on iPhone devices. Safe-area bottom padding prevents overlap with home indicator bars. |
 
 ---
 
