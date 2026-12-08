@@ -1,4 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { X } from 'lucide-react';
+
+const QUICK_EMOJIS = ['💧', '🏃‍♂️', '📖', '🧠', '🥗', '🧘', '🌙', '🎯', '✍️', '💪'];
 
 export default function AddEditHabitModal({
   isOpen,
@@ -28,36 +31,86 @@ export default function AddEditHabitModal({
     onSave({
       id: habitToEdit ? habitToEdit.id : Date.now(),
       name: habitName.trim(),
-      goal: parseInt(habitGoal, 10) || daysInMonth
+      goal: Math.max(1, Math.min(31, parseInt(habitGoal, 10) || daysInMonth))
     });
     onClose();
   };
 
+  const appendEmoji = (emoji) => {
+    setHabitName((prev) => {
+      const trimmed = prev.trim();
+      return trimmed ? `${trimmed} ${emoji}` : `${emoji} `;
+    });
+  };
+
+  const presetGoals = [15, 21, 28, daysInMonth].filter((v, idx, arr) => arr.indexOf(v) === idx);
+
   return (
-    <div className="modal-overlay active">
-      <div className="modal-card">
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>{habitToEdit ? 'Edit Habit' : 'Add New Habit'}</h3>
-          <button onClick={onClose} className="btn-close-modal" aria-label="Close modal">&times;</button>
+          <h3>{habitToEdit ? 'Edit Habit' : 'Create New Habit'}</h3>
+          <button
+            type="button"
+            onClick={onClose}
+            className="modal-close-btn"
+            aria-label="Close modal"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <form onSubmit={handleSubmit}>
           <div className="modal-body">
-            <div className="form-group">
-              <label>Habit Name & Emoji</label>
+            <div className="form-field">
+              <label htmlFor="habit-name-input">Habit Name</label>
               <input
+                id="habit-name-input"
                 type="text"
+                className="form-input"
                 value={habitName}
                 onChange={(e) => setHabitName(e.target.value)}
-                placeholder="e.g., Drink enough water 💧"
+                placeholder="e.g., Drink 2L of water 💧"
                 required
                 autoFocus
               />
             </div>
-            <div className="form-group">
-              <label>Monthly Target Days Goal</label>
+
+            <div className="form-field">
+              <label>Quick Emoji Tag</label>
+              <div className="emoji-picker-row">
+                {QUICK_EMOJIS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    className="emoji-chip"
+                    onClick={() => appendEmoji(emoji)}
+                    title={`Add ${emoji}`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-field">
+              <label htmlFor="habit-goal-input">Monthly Target Days</label>
+              <div className="goal-presets-row" style={{ marginBottom: 6 }}>
+                {presetGoals.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className={`goal-preset-btn ${Number(habitGoal) === preset ? 'active' : ''}`}
+                    onClick={() => setHabitGoal(preset)}
+                  >
+                    {preset === daysInMonth ? `Every day (${preset}d)` : `${preset} days`}
+                  </button>
+                ))}
+              </div>
               <input
+                id="habit-goal-input"
                 type="number"
+                className="form-input"
                 min="1"
                 max="31"
                 value={habitGoal}
@@ -68,8 +121,12 @@ export default function AddEditHabitModal({
           </div>
 
           <div className="modal-footer">
-            <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
-            <button type="submit" className="btn-primary">Save Habit</button>
+            <button type="button" onClick={onClose} className="btn btn-ghost">
+              Cancel
+            </button>
+            <button type="submit" className="btn btn-primary">
+              {habitToEdit ? 'Save Changes' : 'Add Habit'}
+            </button>
           </div>
         </form>
       </div>

@@ -1,15 +1,19 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import confetti from 'canvas-confetti';
 import { auth, db, firebaseInitialized } from './firebase';
-import { DEFAULT_DAILY_HABITS, DEFAULT_WEEKLY_HABITS } from './constants';
-import Header from './components/Header';
-import AnalyticsRow from './components/AnalyticsRow';
-import DailyHabitsView from './components/DailyHabitsView';
+import { DEFAULT_DAILY_HABITS, MONTH_NAMES } from './constants';
+import Sidebar from './components/Sidebar';
+import TopBar from './components/TopBar';
+import TodayView from './components/TodayView';
+import MatrixView from './components/MatrixView';
 import WeeklyHabitsView from './components/WeeklyHabitsView';
+import AnalyticsView from './components/AnalyticsView';
+import MobileBottomNav from './components/MobileBottomNav';
+import MobileOptionsDrawer from './components/MobileOptionsDrawer';
 import AuthModal from './components/AuthModal';
 import AddEditHabitModal from './components/AddEditHabitModal';
 import ResetModal from './components/ResetModal';
-import MobileBottomNav from './components/MobileBottomNav';
+import InstallPromptBanner from './components/InstallPromptBanner';
 import Toast from './components/Toast';
 
 export default function App() {
@@ -17,25 +21,90 @@ export default function App() {
 
   // Date and Time State
   const [currentYear, setCurrentYear] = useState(today.getFullYear());
-  const [currentMonth, setCurrentMonth] = useState(today.getMonth()); // 0-11
-  const [selectedDay, setSelectedDay] = useState(today.getDate()); // 1-31
+  const [currentMonth, setCurrentMonth] = useState(today.getMonth());
+  const [selectedDay, setSelectedDay] = useState(today.getDate());
 
   // Habits and Checks State
   const [dailyHabits, setDailyHabits] = useState(DEFAULT_DAILY_HABITS);
   const [dailyChecks, setDailyChecks] = useState({});
   const [weeklyChecks, setWeeklyChecks] = useState({});
 
-  // UI State
-  const [activeTab, setActiveTab] = useState('daily'); // 'daily' or 'weekly'
-  const [dailyViewMode, setDailyViewMode] = useState(() => (window.innerWidth <= 768 ? 'day' : 'sheet'));
-  const [isMobileControlsOpen, setIsMobileControlsOpen] = useState(false);
-  const [isAnalyticsOpen, setIsAnalyticsOpen] = useState(false);
+  // Navigation & UI State
+  const [activePage, setActivePage] = useState('today'); // 'today' | 'matrix' | 'weekly' | 'insights'
+  const [isMobileOptionsOpen, setIsMobileOptionsOpen] = useState(false);
 
-  // Modals & Popups
+  // Modals
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isAddEditModalOpen, setIsAddEditModalOpen] = useState(false);
   const [habitToEdit, setHabitToEdit] = useState(null);
   const [isResetModalOpen, setIsResetModalOpen] = useState(false);
+
+  // PWA Add-to-Home-Screen State
+  const [canNativeInstall, setCanNativeInstall] = useState(
+    () => typeof window !== 'undefined' && !!window.__deferredInstallPrompt
+  );
+  const [isInstallBannerOpen, setIsInstallBannerOpen] = useState(false);
+
+  const isStandalone = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true
+    );
+  }, []);
+
+  const isIOS = useMemo(() => {
+    if (typeof navigator === 'undefined') return false;
+    return /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
+  }, []);
+
+  useEffect(() => {
+    const onInstallAvailable = () => setCanNativeInstall(true);
+    const onAppInstalled = () => {
+      window.__deferredInstallPrompt = null;
+      setCanNativeInstall(false);
+      setIsInstallBannerOpen(false);
+      localStorage.setItem('habitos_a2hs_seen', '1');
+      showToast('HabitOS added to your Home Screen!');
+    };
+    window.addEventListener('habitos:install-available', onInstallAvailable);
+    window.addEventListener('appinstalled', onAppInstalled);
+    return () => {
+      window.removeEventListener('habitos:install-available', onInstallAvailable);
+      window.removeEventListener('appinstalled', onAppInstalled);
+    };
+  }, []);
+
+  // Suggest Add-to-Home-Screen on first visit once AuthModal is dismissed
+  useEffect(() => {
+    if (isStandalone || isAuthModalOpen) return;
+    const alreadySeen = localStorage.getItem('habitos_a2hs_seen');
+    if (alreadySeen) return;
+
+    const timer = setTimeout(() => {
+      setIsInstallBannerOpen(true);
+    }, 900);
+    return () => clearTimeout(timer);
+  }, [isStandalone, isAuthModalOpen]);
+
+  const handleDismissInstallBanner = () => {
+    setIsInstallBannerOpen(false);
+    localStorage.setItem('habitos_a2hs_seen', '1');
+  };
+
+  const handleTriggerNativeInstall = async () => {
+    const promptEvent = window.__deferredInstallPrompt;
+    if (!promptEvent) return;
+    promptEvent.prompt();
+    const { outcome } = await promptEvent.userChoice;
+    window.__deferredInstallPrompt = null;
+    setCanNativeInstall(false);
+    setIsInstallBannerOpen(false);
+    localStorage.setItem('habitos_a2hs_seen', '1');
+    if (outcome === 'accepted') {
+      showToast('Installing HabitOS to your Home Screen...');
+    }
+  };
 
   // Toast
   const [toastMessage, setToastMessage] = useState('');
@@ -45,13 +114,18 @@ export default function App() {
   // Auth & Cloud Sync State
   const [currentUser, setCurrentUser] = useState(null);
   const [isGuestMode, setIsGuestMode] = useState(false);
-  const [syncStatus, setSyncStatus] = useState('syncing');
+  const [syncStatus, setSyncStatus] = useState('synced');
   const [syncStatusText, setSyncStatusText] = useState('Local Mode');
-
-  const tableContainerRef = useRef(null);
 
   const monthKey = `${currentYear}-${currentMonth}`;
   const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+  // Clamp selectedDay if month changes to a shorter month
+  useEffect(() => {
+    if (selectedDay > daysInMonth) {
+      setSelectedDay(daysInMonth);
+    }
+  }, [daysInMonth, selectedDay]);
 
   const showToast = useCallback((msg) => {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
@@ -59,17 +133,17 @@ export default function App() {
     setIsToastVisible(true);
     toastTimeoutRef.current = setTimeout(() => {
       setIsToastVisible(false);
-    }, 3200);
+    }, 3000);
   }, []);
 
-  // 1. Initial State Loading from LocalStorage
+  // 1. Load Initial State from LocalStorage
   useEffect(() => {
     const storageKey = currentUser ? `habit_tracker_${currentUser.uid}` : 'habit_tracker_guest';
     const saved = localStorage.getItem(storageKey);
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        if (parsed.dailyHabits && parsed.dailyHabits.length > 0) {
+        if (Array.isArray(parsed.dailyHabits) && parsed.dailyHabits.length > 0) {
           setDailyHabits(parsed.dailyHabits);
         }
         if (parsed.dailyChecks) setDailyChecks(parsed.dailyChecks);
@@ -92,7 +166,7 @@ export default function App() {
           setIsGuestMode(false);
           setIsAuthModalOpen(false);
           setSyncStatus('syncing');
-          setSyncStatusText('Connecting Cloud...');
+          setSyncStatusText('Connecting...');
         } else if (!isGuestMode) {
           setCurrentUser(null);
           setIsAuthModalOpen(true);
@@ -106,12 +180,12 @@ export default function App() {
     }
   }, [isGuestMode]);
 
-  // 3. Firestore Cloud Real-Time Listener
+  // 3. Firestore Real-Time Listener
   useEffect(() => {
     if (!firebaseInitialized || !db || !currentUser) {
       if (isGuestMode) {
         setSyncStatus('synced');
-        setSyncStatusText('Guest Mode (Local)');
+        setSyncStatusText('Guest Mode');
       }
       return;
     }
@@ -127,7 +201,7 @@ export default function App() {
             if (data.weeklyChecks) setWeeklyChecks(data.weeklyChecks);
           }
           setSyncStatus('synced');
-          setSyncStatusText('Cloud Synced ✅');
+          setSyncStatusText('Cloud Synced');
         } else {
           setSyncStatus('synced');
           setSyncStatusText('Cloud Ready');
@@ -136,7 +210,7 @@ export default function App() {
       (err) => {
         console.error('Firestore listener error:', err);
         setSyncStatus('error');
-        setSyncStatusText('Cloud Offline');
+        setSyncStatusText('Offline Saved');
       }
     );
 
@@ -160,17 +234,17 @@ export default function App() {
 
       if (firebaseInitialized && db && currentUser) {
         setSyncStatus('syncing');
-        setSyncStatusText('Syncing to Cloud...');
+        setSyncStatusText('Syncing...');
         db.doc(`habit_tracker_users/${currentUser.uid}`)
           .set(stateToSave, { merge: true })
           .then(() => {
             setSyncStatus('synced');
-            setSyncStatusText('Cloud Synced ✅');
+            setSyncStatusText('Cloud Synced');
           })
           .catch((err) => {
             console.error('Save to Firestore error:', err);
             setSyncStatus('error');
-            setSyncStatusText('Local Saved (Offline)');
+            setSyncStatusText('Offline Saved');
           });
       }
     },
@@ -201,67 +275,67 @@ export default function App() {
     });
   }, [monthKey, dailyHabits]);
 
-  // 6. Confetti Celebration Trigger
+  // 6. Celebration Helper
   const checkCelebration = useCallback(
-    (updatedChecks) => {
-      const todayNum = new Date().getDate();
-      let todayDone = 0;
+    (updatedChecks, dayChecked) => {
+      const monthData = updatedChecks[monthKey] || {};
+      let done = 0;
       dailyHabits.forEach((habit) => {
-        if (
-          updatedChecks[monthKey] &&
-          updatedChecks[monthKey][habit.id] &&
-          updatedChecks[monthKey][habit.id][todayNum]
-        ) {
-          todayDone++;
+        if (monthData[habit.id] && monthData[habit.id][dayChecked]) {
+          done++;
         }
       });
 
-      if (todayDone === dailyHabits.length && todayDone > 0) {
+      if (done === dailyHabits.length && done > 0) {
         confetti({
-          particleCount: 120,
-          spread: 80,
-          origin: { y: 0.6 }
+          particleCount: 110,
+          spread: 75,
+          origin: { y: 0.65 }
         });
-        showToast('🎉 All habits completed for today! Outstanding job!');
+        showToast('All habits completed for the day! Outstanding!');
       }
     },
     [dailyHabits, monthKey, showToast]
   );
 
-  // 7. Toggle Daily Habit Checkmark
+  // 7. Toggle Daily Habit (pure state update + explicit persist)
   const handleToggleHabit = useCallback(
     (habitId, day) => {
-      setDailyChecks((prev) => {
-        const monthData = prev[monthKey] || {};
-        const habitData = monthData[habitId] || {};
-        const isCurrentChecked = !!habitData[day];
-        const newHabitData = { ...habitData, [day]: !isCurrentChecked };
-        const newMonthData = { ...monthData, [habitId]: newHabitData };
-        const newChecks = { ...prev, [monthKey]: newMonthData };
+      const monthData = dailyChecks[monthKey] || {};
+      const habitData = monthData[habitId] || {};
+      const nextChecked = !habitData[day];
+      const newChecks = {
+        ...dailyChecks,
+        [monthKey]: {
+          ...monthData,
+          [habitId]: { ...habitData, [day]: nextChecked }
+        }
+      };
 
-        persistState(dailyHabits, newChecks, weeklyChecks);
-        checkCelebration(newChecks);
-        return newChecks;
-      });
+      setDailyChecks(newChecks);
+      persistState(dailyHabits, newChecks, weeklyChecks);
+      if (nextChecked) {
+        checkCelebration(newChecks, day);
+      }
     },
-    [monthKey, dailyHabits, weeklyChecks, persistState, checkCelebration]
+    [dailyChecks, dailyHabits, weeklyChecks, monthKey, persistState, checkCelebration]
   );
 
-  // 8. Toggle Weekly Habit Checkmark
+  // 8. Toggle Weekly Habit
   const handleToggleWeeklyHabit = useCallback(
     (week, habitIdx) => {
-      setWeeklyChecks((prev) => {
-        const monthWeeks = prev[monthKey] || { 1: [], 2: [], 3: [], 4: [], 5: [] };
-        const weekArr = [...(monthWeeks[week] || [])];
-        weekArr[habitIdx] = !weekArr[habitIdx];
-        const newMonthWeeks = { ...monthWeeks, [week]: weekArr };
-        const newWeeklyChecks = { ...prev, [monthKey]: newMonthWeeks };
+      const monthWeeks = weeklyChecks[monthKey] || { 1: [], 2: [], 3: [], 4: [], 5: [] };
+      const weekArr = [...(monthWeeks[week] || [])];
+      weekArr[habitIdx] = !weekArr[habitIdx];
+      const newWeeklyChecks = {
+        ...weeklyChecks,
+        [monthKey]: { ...monthWeeks, [week]: weekArr }
+      };
 
-        persistState(dailyHabits, dailyChecks, newWeeklyChecks);
-        return newWeeklyChecks;
-      });
+      setWeeklyChecks(newWeeklyChecks);
+      persistState(dailyHabits, dailyChecks, newWeeklyChecks);
     },
-    [monthKey, dailyHabits, dailyChecks, persistState]
+    [weeklyChecks, monthKey, dailyHabits, dailyChecks, persistState]
   );
 
   // 9. Day Navigation Handlers
@@ -299,33 +373,19 @@ export default function App() {
     setCurrentYear(now.getFullYear());
     setCurrentMonth(now.getMonth());
     setSelectedDay(now.getDate());
-    showToast('Jumped to Today 📅');
+    showToast('Jumped to Today');
   };
 
-  const handleJumpToToday = () => {
-    setDailyViewMode('sheet');
-    setTimeout(() => {
-      const todayCol = document.querySelector('.day-header-cell.today-col');
-      if (todayCol && tableContainerRef.current) {
-        todayCol.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-        showToast('Scrolled to Today 🎯');
-      }
-    }, 100);
-  };
-
-  // 10. Save and Add/Edit/Delete Habit Handlers
+  // 10. Save / Add / Edit / Delete / Reset Handlers
   const handleSaveHabit = (savedHabit) => {
-    let updated;
-    const exists = dailyHabits.find((h) => h.id === savedHabit.id);
-    if (exists) {
-      updated = dailyHabits.map((h) => (h.id === savedHabit.id ? savedHabit : h));
-      showToast('Habit updated ✏️');
-    } else {
-      updated = [...dailyHabits, savedHabit];
-      showToast('New habit added ➕');
-    }
+    const exists = dailyHabits.some((h) => h.id === savedHabit.id);
+    const updated = exists
+      ? dailyHabits.map((h) => (h.id === savedHabit.id ? savedHabit : h))
+      : [...dailyHabits, savedHabit];
+
     setDailyHabits(updated);
     persistState(updated, dailyChecks, weeklyChecks);
+    showToast(exists ? 'Habit updated' : 'New habit added');
   };
 
   const handleDeleteHabit = (habitId) => {
@@ -333,14 +393,15 @@ export default function App() {
       const updated = dailyHabits.filter((h) => h.id !== habitId);
       setDailyHabits(updated);
       persistState(updated, dailyChecks, weeklyChecks);
-      showToast('Habit deleted 🗑️');
+      showToast('Habit deleted');
     }
   };
 
   const handlePresetHabits = () => {
-    setDailyHabits([...DEFAULT_DAILY_HABITS]);
-    persistState([...DEFAULT_DAILY_HABITS], dailyChecks, weeklyChecks);
-    showToast('Loaded Default Habit Preset! ✨');
+    const presets = [...DEFAULT_DAILY_HABITS];
+    setDailyHabits(presets);
+    persistState(presets, dailyChecks, weeklyChecks);
+    showToast('Loaded 20 default habit presets');
   };
 
   const handleResetMonth = () => {
@@ -358,7 +419,7 @@ export default function App() {
     setDailyChecks(newDaily);
     setWeeklyChecks(newWeekly);
     persistState(dailyHabits, newDaily, newWeekly);
-    showToast('Month reset completed! 🔄');
+    showToast('Month check-ins cleared');
   };
 
   const handleSignOut = () => {
@@ -368,173 +429,297 @@ export default function App() {
     setCurrentUser(null);
     setIsGuestMode(false);
     setIsAuthModalOpen(true);
-    showToast('Signed out successfully.');
+    showToast('Signed out');
   };
 
-  // 11. Analytics Calculations
-  const todayNum = new Date().getDate();
-  let todayDone = 0;
-  const todayGoal = dailyHabits.length;
+  // 11. Memoized Analytics Calculations
+  const {
+    todayStats,
+    overviewStats,
+    dailyCompletionCounts,
+    topHabits,
+    bestOverallStreak
+  } = useMemo(() => {
+    const now = new Date();
+    const effectiveDay =
+      now.getFullYear() === currentYear && now.getMonth() === currentMonth
+        ? now.getDate()
+        : selectedDay;
 
-  let totalDoneInMonth = 0;
-  let totalGoalInMonth = 0;
-  const dailyCompletionCounts = new Array(daysInMonth + 1).fill(0);
-  const habitStats = [];
+    let todayDone = 0;
+    const todayGoal = dailyHabits.length;
+    let totalDoneInMonth = 0;
+    let totalGoalInMonth = 0;
+    let bestStreak = 0;
+    const counts = new Array(daysInMonth + 1).fill(0);
+    const stats = [];
 
-  dailyHabits.forEach((habit) => {
-    const habitGoal = daysInMonth;
-    totalGoalInMonth += habitGoal;
-    let habitDoneCount = 0;
+    const monthData = dailyChecks[monthKey] || {};
 
-    for (let d = 1; d <= daysInMonth; d++) {
-      if (
-        dailyChecks[monthKey] &&
-        dailyChecks[monthKey][habit.id] &&
-        dailyChecks[monthKey][habit.id][d]
-      ) {
-        totalDoneInMonth++;
-        habitDoneCount++;
-        dailyCompletionCounts[d]++;
+    dailyHabits.forEach((habit) => {
+      const habitGoal = daysInMonth;
+      totalGoalInMonth += habitGoal;
+      let habitDoneCount = 0;
+      let tempStreak = 0;
+      let maxHabitStreak = 0;
+      const hChecks = monthData[habit.id] || {};
 
-        if (
-          d === todayNum &&
-          currentYear === today.getFullYear() &&
-          currentMonth === today.getMonth()
-        ) {
-          todayDone++;
+      for (let d = 1; d <= daysInMonth; d++) {
+        if (hChecks[d]) {
+          totalDoneInMonth++;
+          habitDoneCount++;
+          counts[d]++;
+          tempStreak++;
+          if (tempStreak > maxHabitStreak) maxHabitStreak = tempStreak;
+          if (d === effectiveDay) todayDone++;
+        } else {
+          tempStreak = 0;
         }
       }
-    }
 
-    const pct = habitGoal > 0 ? Math.round((habitDoneCount / habitGoal) * 100) : 0;
-    habitStats.push({ name: habit.name, pct, done: habitDoneCount });
-  });
+      if (maxHabitStreak > bestStreak) bestStreak = maxHabitStreak;
 
-  habitStats.sort((a, b) => b.pct - a.pct);
-  const topHabits = habitStats.slice(0, 5);
+      const pct = habitGoal > 0 ? Math.round((habitDoneCount / habitGoal) * 100) : 0;
+      stats.push({ name: habit.name, pct, done: habitDoneCount });
+    });
 
-  const monthPct = totalGoalInMonth > 0 ? Math.round((totalDoneInMonth / totalGoalInMonth) * 100) : 0;
-  const todayPct = todayGoal > 0 ? Math.round((todayDone / todayGoal) * 100) : 0;
+    stats.sort((a, b) => b.pct - a.pct);
 
-  const todayStats = { done: todayDone, goal: todayGoal, pct: todayPct };
-  const overviewStats = {
-    done: totalDoneInMonth,
-    pending: Math.max(0, totalGoalInMonth - totalDoneInMonth),
-    goal: totalGoalInMonth,
-    pct: monthPct
+    const monthPct =
+      totalGoalInMonth > 0 ? Math.round((totalDoneInMonth / totalGoalInMonth) * 100) : 0;
+    const todayPct = todayGoal > 0 ? Math.round((todayDone / todayGoal) * 100) : 0;
+
+    return {
+      todayStats: { done: todayDone, goal: todayGoal, pct: todayPct },
+      overviewStats: {
+        done: totalDoneInMonth,
+        pending: Math.max(0, totalGoalInMonth - totalDoneInMonth),
+        goal: totalGoalInMonth,
+        pct: monthPct
+      },
+      dailyCompletionCounts: counts,
+      topHabits: stats.slice(0, 5),
+      bestOverallStreak: bestStreak
+    };
+  }, [dailyHabits, dailyChecks, monthKey, daysInMonth, currentYear, currentMonth, selectedDay]);
+
+  const pageHeadingMap = {
+    today: 'TODAY FOCUS',
+    matrix: 'MONTH MATRIX',
+    weekly: 'WEEKLY GOALS',
+    insights: 'INSIGHTS'
   };
 
+  const formattedMonth = String(currentMonth + 1).padStart(2, '0');
+  const formattedDay = String(selectedDay).padStart(2, '0');
+  const datePickerValue = `${currentYear}-${formattedMonth}-${formattedDay}`;
+
   return (
-    <div className="sheet-container">
-      {/* Header Bar */}
-      <Header
+    <div className="app-shell">
+      {/* Desktop Left Icon Rail */}
+      <Sidebar
+        activePage={activePage}
+        setActivePage={setActivePage}
+        onOpenAddHabit={() => {
+          setHabitToEdit(null);
+          setIsAddEditModalOpen(true);
+        }}
+        onSave={() => {
+          persistState(dailyHabits, dailyChecks, weeklyChecks);
+          showToast('Saved successfully');
+        }}
+        onOpenReset={() => setIsResetModalOpen(true)}
+        onOpenOptions={() => setIsMobileOptionsOpen(true)}
+      />
+
+      {/* Main Content Stage */}
+      <div className="app-main">
+        <TopBar
+          activePage={activePage}
+          setActivePage={setActivePage}
+          currentYear={currentYear}
+          currentMonth={currentMonth}
+          todayStats={todayStats}
+          currentUser={currentUser}
+          syncStatus={syncStatus}
+          syncStatusText={syncStatusText}
+          onOpenAddHabit={() => {
+            setHabitToEdit(null);
+            setIsAddEditModalOpen(true);
+          }}
+          onOpenMobileOptions={() => setIsMobileOptionsOpen(true)}
+        />
+
+        <main className="page-container">
+          {/* Editorial Condensed Page Header + Capsule Selectors */}
+          <div className="page-title-bar">
+            <h1 className="page-display-title">{pageHeadingMap[activePage] || 'HABITOS'}</h1>
+
+            <div className="page-filter-pills">
+              <label className="pill-select-wrap">
+                <span>Month:</span>
+                <select
+                  aria-label="Select Month"
+                  value={currentMonth}
+                  onChange={(e) => setCurrentMonth(parseInt(e.target.value, 10))}
+                >
+                  {MONTH_NAMES.map((name, idx) => (
+                    <option key={idx} value={idx}>
+                      {name.charAt(0) + name.slice(1).toLowerCase()}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="pill-select-wrap">
+                <span>Year:</span>
+                <select
+                  aria-label="Select Year"
+                  value={currentYear}
+                  onChange={(e) => setCurrentYear(parseInt(e.target.value, 10))}
+                >
+                  {[2024, 2025, 2026, 2027, 2028].map((yr) => (
+                    <option key={yr} value={yr}>{yr}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="pill-select-wrap">
+                <span>Date:</span>
+                <input
+                  type="date"
+                  aria-label="Jump to Date"
+                  value={datePickerValue}
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    const [y, m, d] = e.target.value.split('-').map((n) => parseInt(n, 10));
+                    setCurrentYear(y);
+                    setCurrentMonth(m - 1);
+                    setSelectedDay(d);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+          {activePage === 'today' && (
+            <TodayView
+              habits={dailyHabits}
+              dailyChecks={dailyChecks}
+              monthKey={monthKey}
+              currentYear={currentYear}
+              currentMonth={currentMonth}
+              selectedDay={selectedDay}
+              daysInMonth={daysInMonth}
+              onSelectDay={setSelectedDay}
+              onPrevDay={handlePrevDay}
+              onNextDay={handleNextDay}
+              onToday={handleToday}
+              onToggleHabit={handleToggleHabit}
+              onEditHabit={(habit) => {
+                setHabitToEdit(habit);
+                setIsAddEditModalOpen(true);
+              }}
+              onDeleteHabit={handleDeleteHabit}
+              onOpenAddHabit={() => {
+                setHabitToEdit(null);
+                setIsAddEditModalOpen(true);
+              }}
+              onPresetHabits={handlePresetHabits}
+            />
+          )}
+
+          {activePage === 'matrix' && (
+            <MatrixView
+              habits={dailyHabits}
+              dailyChecks={dailyChecks}
+              monthKey={monthKey}
+              currentYear={currentYear}
+              currentMonth={currentMonth}
+              selectedDay={selectedDay}
+              daysInMonth={daysInMonth}
+              onSelectDay={setSelectedDay}
+              onToday={handleToday}
+              onToggleHabit={handleToggleHabit}
+              onEditHabit={(habit) => {
+                setHabitToEdit(habit);
+                setIsAddEditModalOpen(true);
+              }}
+              onDeleteHabit={handleDeleteHabit}
+              onPresetHabits={handlePresetHabits}
+            />
+          )}
+
+          {activePage === 'weekly' && (
+            <WeeklyHabitsView
+              weeklyChecks={weeklyChecks}
+              monthKey={monthKey}
+              onToggleWeeklyHabit={handleToggleWeeklyHabit}
+            />
+          )}
+
+          {activePage === 'insights' && (
+            <AnalyticsView
+              todayStats={todayStats}
+              overviewStats={overviewStats}
+              dailyCompletionCounts={dailyCompletionCounts}
+              daysInMonth={daysInMonth}
+              totalHabitsCount={dailyHabits.length}
+              topHabits={topHabits}
+              bestOverallStreak={bestOverallStreak}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Tab Dock */}
+      <MobileBottomNav
+        activePage={activePage}
+        setActivePage={setActivePage}
+        onOpenOptions={() => setIsMobileOptionsOpen(true)}
+      />
+
+      {/* Mobile Options Drawer */}
+      <MobileOptionsDrawer
+        isOpen={isMobileOptionsOpen}
+        onClose={() => setIsMobileOptionsOpen(false)}
         currentYear={currentYear}
         setCurrentYear={setCurrentYear}
         currentMonth={currentMonth}
         setCurrentMonth={setCurrentMonth}
         selectedDay={selectedDay}
         setSelectedDay={setSelectedDay}
+        currentUser={currentUser}
         syncStatus={syncStatus}
         syncStatusText={syncStatusText}
-        currentUser={currentUser}
-        onSignOut={handleSignOut}
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
         onSave={() => {
           persistState(dailyHabits, dailyChecks, weeklyChecks);
-          showToast('Data Saved Successfully! 💾');
+          showToast('Saved successfully');
         }}
+        onPresetHabits={handlePresetHabits}
         onOpenReset={() => setIsResetModalOpen(true)}
-        isMobileControlsOpen={isMobileControlsOpen}
-        setIsMobileControlsOpen={setIsMobileControlsOpen}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onSignOut={handleSignOut}
+        isStandalone={isStandalone}
+        onOpenInstallPrompt={() => setIsInstallBannerOpen(true)}
       />
 
-      {/* Main Tab 1: Daily Habits View */}
-      {activeTab === 'daily' && (
-        <main className="tab-content active" id="view-daily-habits">
-          {/* Analytics Widgets Dashboard */}
-          <AnalyticsRow
-            todayStats={todayStats}
-            overviewStats={overviewStats}
-            dailyCompletionCounts={dailyCompletionCounts}
-            daysInMonth={daysInMonth}
-            totalHabitsCount={dailyHabits.length}
-            topHabits={topHabits}
-            isAnalyticsOpen={isAnalyticsOpen}
-            setIsAnalyticsOpen={setIsAnalyticsOpen}
-          />
-
-          {/* Daily Habits Master View (Day Checklist or Sheet Matrix) */}
-          <DailyHabitsView
-            habits={dailyHabits}
-            dailyChecks={dailyChecks}
-            monthKey={monthKey}
-            currentYear={currentYear}
-            currentMonth={currentMonth}
-            selectedDay={selectedDay}
-            daysInMonth={daysInMonth}
-            dailyViewMode={dailyViewMode}
-            setDailyViewMode={setDailyViewMode}
-            onPrevDay={handlePrevDay}
-            onNextDay={handleNextDay}
-            onToday={handleToday}
-            onToggleHabit={handleToggleHabit}
-            onEditHabit={(habit) => {
-              setHabitToEdit(habit);
-              setIsAddEditModalOpen(true);
-            }}
-            onDeleteHabit={handleDeleteHabit}
-            onOpenAddHabit={() => {
-              setHabitToEdit(null);
-              setIsAddEditModalOpen(true);
-            }}
-            onPresetHabits={handlePresetHabits}
-            onJumpToToday={handleJumpToToday}
-            tableContainerRef={tableContainerRef}
-          />
-        </main>
-      )}
-
-      {/* Main Tab 2: Weekly Habits View */}
-      {activeTab === 'weekly' && (
-        <main className="tab-content active" id="view-weekly-habits">
-          <WeeklyHabitsView
-            weeklyChecks={weeklyChecks}
-            monthKey={monthKey}
-            onToggleWeeklyHabit={handleToggleWeeklyHabit}
-          />
-        </main>
-      )}
-
-      {/* Fixed Mobile Bottom Navigation */}
-      <MobileBottomNav
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        onToggleCharts={() => {
-          setActiveTab('daily');
-          setIsAnalyticsOpen((prev) => !prev);
-        }}
-        onToggleControls={() => {
-          setIsMobileControlsOpen((prev) => !prev);
-        }}
-      />
-
-      {/* Modals & Dialogs */}
+      {/* Modals */}
       <AuthModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
+        canClose={isGuestMode || !!currentUser}
         onGuestLogin={() => {
           setIsGuestMode(true);
           setIsAuthModalOpen(false);
           setSyncStatus('synced');
-          setSyncStatusText('Guest Mode (Local)');
-          showToast('Logged in as Guest! ⚡');
+          setSyncStatusText('Guest Mode');
+          showToast('Entered Guest Mode');
         }}
         onSuccessLogin={(user) => {
           setCurrentUser(user);
           setIsGuestMode(false);
           setIsAuthModalOpen(false);
-          showToast(`Welcome back, ${user.displayName || user.email || 'Friend'}! 👋`);
+          showToast(`Welcome, ${user.displayName || user.email || 'Friend'}!`);
         }}
       />
 
@@ -554,7 +739,14 @@ export default function App() {
         currentMonth={currentMonth}
       />
 
-      {/* Toast Alert */}
+      <InstallPromptBanner
+        isOpen={isInstallBannerOpen}
+        onClose={handleDismissInstallBanner}
+        canNativeInstall={canNativeInstall}
+        isIOS={isIOS}
+        onTriggerNativeInstall={handleTriggerNativeInstall}
+      />
+
       <Toast message={toastMessage} isVisible={isToastVisible} />
     </div>
   );

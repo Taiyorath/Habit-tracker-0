@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
-import Chart from 'chart.js/auto';
-import { CalendarCheck, Award } from 'lucide-react';
+import React, { useState, useMemo } from 'react';
+import { Check } from 'lucide-react';
 import { DEFAULT_WEEKLY_HABITS, WEEK_COLORS } from '../constants';
+import ProgressRing from './ProgressRing';
 
 export default function WeeklyHabitsView({
   weeklyChecks,
@@ -10,240 +10,227 @@ export default function WeeklyHabitsView({
 }) {
   const [activeWeekFilter, setActiveWeekFilter] = useState('all');
 
-  const chartWeeklyOverviewRef = useRef(null);
-  const chartWeeklyOverviewInst = useRef(null);
-
-  const weekDonutRefs = [useRef(null), useRef(null), useRef(null), useRef(null), useRef(null)];
-  const weekDonutInsts = useRef([null, null, null, null, null]);
-
   const currentMonthChecks = weeklyChecks[monthKey] || {};
+  const weeklyHabitsList = DEFAULT_WEEKLY_HABITS.slice(0, 10);
+  const goalPerWeek = weeklyHabitsList.length;
 
-  // Compute stats for 5 weeks
-  const weekStats = [1, 2, 3, 4, 5].map((w) => {
-    const checks = currentMonthChecks[w] || [];
-    const done = checks.filter(Boolean).length;
-    const goal = 10;
-    const pct = Math.round((done / goal) * 100);
-    return { week: w, done, goal, left: Math.max(0, goal - done), pct };
-  });
+  const weekStats = useMemo(() => {
+    return [1, 2, 3, 4, 5].map((w) => {
+      const checks = currentMonthChecks[w] || [];
+      const done = checks.filter(Boolean).length;
+      const pct = goalPerWeek > 0 ? Math.round((done / goalPerWeek) * 100) : 0;
+      return {
+        week: w,
+        done,
+        goal: goalPerWeek,
+        left: Math.max(0, goalPerWeek - done),
+        pct
+      };
+    });
+  }, [currentMonthChecks, goalPerWeek]);
 
   const totalWeeklyDone = weekStats.reduce((acc, curr) => acc + curr.done, 0);
   const totalWeeklyGoal = weekStats.reduce((acc, curr) => acc + curr.goal, 0);
-  const overallWeeklyPct = totalWeeklyGoal > 0 ? Math.round((totalWeeklyDone / totalWeeklyGoal) * 100) : 0;
-
-  // Render Overall Weekly Donut
-  useEffect(() => {
-    if (!chartWeeklyOverviewRef.current) return;
-    if (chartWeeklyOverviewInst.current) chartWeeklyOverviewInst.current.destroy();
-
-    chartWeeklyOverviewInst.current = new Chart(chartWeeklyOverviewRef.current, {
-      type: 'doughnut',
-      data: {
-        datasets: [{
-          data: [overallWeeklyPct, 100 - overallWeeklyPct],
-          backgroundColor: ['#00b4d8', '#1c2033'],
-          borderWidth: 0
-        }]
-      },
-      options: {
-        cutout: '75%',
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { tooltip: { enabled: false }, legend: { display: false } }
-      }
-    });
-
-    return () => {
-      if (chartWeeklyOverviewInst.current) chartWeeklyOverviewInst.current.destroy();
-    };
-  }, [overallWeeklyPct]);
-
-  // Render 5 Week Card Mini Donuts
-  useEffect(() => {
-    weekStats.forEach((ws, idx) => {
-      const canvas = weekDonutRefs[idx].current;
-      if (!canvas) return;
-      if (weekDonutInsts.current[idx]) weekDonutInsts.current[idx].destroy();
-
-      weekDonutInsts.current[idx] = new Chart(canvas, {
-        type: 'doughnut',
-        data: {
-          datasets: [{
-            data: [ws.pct, 100 - ws.pct],
-            backgroundColor: [WEEK_COLORS[idx], '#1c2033'],
-            borderWidth: 0
-          }]
-        },
-        options: {
-          cutout: '75%',
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { tooltip: { enabled: false }, legend: { display: false } }
-        }
-      });
-    });
-
-    return () => {
-      weekDonutInsts.current.forEach((inst) => {
-        if (inst) inst.destroy();
-      });
-    };
-  }, [weekStats]);
-
-  // Top 5 Weekly Habits
-  const topWeeklyHabits = DEFAULT_WEEKLY_HABITS.slice(0, 5).map((name, idx) => {
-    let checkedWeeks = 0;
-    for (let w = 1; w <= 5; w++) {
-      if (currentMonthChecks[w] && currentMonthChecks[w][idx]) checkedWeeks++;
-    }
-    const pct = Math.round((checkedWeeks / 5) * 100);
-    return { name, pct };
-  });
+  const totalWeeklyLeft = Math.max(0, totalWeeklyGoal - totalWeeklyDone);
+  const overallWeeklyPct =
+    totalWeeklyGoal > 0 ? Math.round((totalWeeklyDone / totalWeeklyGoal) * 100) : 0;
 
   return (
-    <div className="weekly-layout">
-      {/* Left Side: Weekly Analytics Panel */}
-      <aside className="weekly-sidebar">
-        <div className="card widget-weekly-overview">
-          <div className="card-title">
-            <CalendarCheck size={16} /> WEEKLY PROGRESS
-          </div>
-          <div className="weekly-overview-body">
-            <div className="weekly-stat-donut">
-              <canvas ref={chartWeeklyOverviewRef}></canvas>
-              <div className="chart-center-text">{overallWeeklyPct}%</div>
-            </div>
-            <div className="weekly-stat-counts">
-              <div className="weekly-stat-item">
-                <span className="val">{totalWeeklyDone}</span>
-                <span className="lbl">COMPLETED</span>
-              </div>
-              <div className="weekly-stat-item">
-                <span className="val">{totalWeeklyGoal}</span>
-                <span className="lbl">GOAL</span>
-              </div>
-            </div>
+    <>
+      {/* Top 2-Card Bento Summary */}
+      <section className="weekly-bento-top">
+        <div className="bento-card">
+          <div className="bento-card-head">
+            <span className="bento-title">WEEKLY SUMMARY</span>
+            <span className="bento-dots">•••</span>
           </div>
 
-          {/* Week Progress Bars */}
-          <div className="week-progress-bars-list">
-            {weekStats.map((ws, idx) => (
-              <div key={ws.week} className="week-bar-item">
-                <div className="week-bar-label">
-                  <span>Week {ws.week}</span>
-                  <span>{ws.pct}%</span>
-                </div>
-                <div className="week-bar-track">
-                  <div
-                    className="week-bar-fill"
-                    style={{ width: `${ws.pct}%`, backgroundColor: WEEK_COLORS[idx] }}
-                  ></div>
-                </div>
+          <div className="today-ring-row">
+            <div className="dual-metric-row" style={{ flex: 1 }}>
+              <div className="metric-block">
+                <span className="delta-tri up" />
+                <span className="metric-big tabular-nums">{totalWeeklyDone}</span>
+                <span className="metric-cap">Completed</span>
               </div>
-            ))}
+              <div className="metric-block">
+                <span className="delta-tri down" />
+                <span className="metric-big tabular-nums">{totalWeeklyLeft}</span>
+                <span className="metric-cap">Remaining</span>
+              </div>
+            </div>
+
+            <ProgressRing
+              percentage={overallWeeklyPct}
+              size={84}
+              strokeWidth={8}
+              color="#b4f469"
+              sublabel="MONTH"
+            />
           </div>
         </div>
 
-        {/* Top 5 Weekly Habits Card */}
-        <div className="card widget-top-weekly-habits">
-          <div className="card-title">
-            <Award size={16} /> TOP 5 WEEKLY HABITS ⭐
+        {/* Vertical Dual-Capsule Week Comparison */}
+        <div className="bento-card">
+          <div className="bento-card-head">
+            <span className="bento-title">WEEK-BY-WEEK CAPSULES</span>
+            <span className="bento-dots">•••</span>
           </div>
-          <ul className="top-habits-list">
-            {topWeeklyHabits.map((h, idx) => (
-              <li key={idx}>
-                <span className="top-habit-name">{h.name}</span>
-                <span className="top-habit-pct">{h.pct}%</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </aside>
 
-      {/* Right Side: 5 Week Interactive Cards Grid */}
-      <div className="weekly-cards-wrapper">
-        {/* Mobile Week Filter Nav */}
-        <div className="weekly-mobile-nav">
-          <button
-            type="button"
-            className={`weekly-nav-chip ${activeWeekFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setActiveWeekFilter('all')}
+          <div
+            className="stem-chart"
+            style={{ gridTemplateColumns: 'repeat(5, 1fr)' }}
           >
-            All Weeks
-          </button>
-          {[1, 2, 3, 4, 5].map((w) => (
+            {weekStats.map((ws, idx) => {
+              const doneH = Math.max(26, Math.round((ws.done / goalPerWeek) * 68));
+              const leftH = Math.max(24, Math.round((ws.left / goalPerWeek) * 58));
+              const topTone = idx % 2 === 0 ? 'lime' : 'white';
+              return (
+                <div key={ws.week} className="stem-col">
+                  <div className="stem-track">
+                    <div
+                      className={`stem-pill ${topTone} tabular-nums`}
+                      style={{ height: `${doneH}px` }}
+                      title={`Week ${ws.week}: ${ws.done} done`}
+                    >
+                      {ws.done}
+                    </div>
+                    <span className="stem-dot-mid" />
+                    <div
+                      className="stem-pill orange tabular-nums"
+                      style={{ height: `${leftH}px` }}
+                      title={`Week ${ws.week}: ${ws.left} left`}
+                    >
+                      {ws.left}
+                    </div>
+                  </div>
+                  <span className="stem-label">W{ws.week}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="legend-row">
+            <div className="legend-items">
+              <span className="legend-item">
+                <span className="legend-ring" style={{ borderColor: '#b4f469' }} /> Done
+              </span>
+              <span className="legend-item">
+                <span className="legend-ring" style={{ borderColor: '#ff9533' }} /> Remaining
+              </span>
+            </div>
+            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }} className="tabular-nums">
+              Total Goal: {totalWeeklyGoal}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Week Filter Pills */}
+      <div className="week-filter-pills" role="tablist" aria-label="Filter Weeks">
+        <button
+          type="button"
+          className={`week-pill ${activeWeekFilter === 'all' ? 'active' : ''}`}
+          style={
+            activeWeekFilter === 'all'
+              ? { backgroundColor: '#b4f469', borderColor: '#b4f469', color: '#0b0c0e' }
+              : undefined
+          }
+          onClick={() => setActiveWeekFilter('all')}
+        >
+          All Weeks
+        </button>
+        {[1, 2, 3, 4, 5].map((w, idx) => {
+          const isSelected = activeWeekFilter === String(w);
+          const color = WEEK_COLORS[idx];
+          return (
             <button
               key={w}
               type="button"
-              className={`weekly-nav-chip ${activeWeekFilter === String(w) ? 'active' : ''}`}
+              className={`week-pill ${isSelected ? 'active' : ''}`}
+              style={
+                isSelected
+                  ? { backgroundColor: color, borderColor: color, color: '#0b0c0e' }
+                  : undefined
+              }
               onClick={() => setActiveWeekFilter(String(w))}
             >
+              <span
+                className="week-pill-dot"
+                style={{ backgroundColor: isSelected ? '#0b0c0e' : color }}
+              />
               Week {w}
             </button>
-          ))}
-        </div>
-
-        <section className="weekly-cards-grid">
-          {[1, 2, 3, 4, 5].map((w, idx) => {
-            const isVisible = activeWeekFilter === 'all' || activeWeekFilter === String(w);
-            if (!isVisible) return null;
-
-            const ws = weekStats[idx];
-            const checks = currentMonthChecks[w] || [];
-
-            return (
-              <div key={w} className={`week-card week-${w}-theme`} data-week={w}>
-                <div className="week-card-header">
-                  <h3>WEEK {w}</h3>
-                  <div className="week-donut-wrap">
-                    <canvas ref={weekDonutRefs[idx]}></canvas>
-                    <span className="week-donut-pct">{ws.pct}%</span>
-                  </div>
-                </div>
-
-                <div className="week-stats-row">
-                  <div className="w-stat">
-                    <span>{ws.done}</span>
-                    <label>DONE</label>
-                  </div>
-                  <div className="w-stat">
-                    <span>{ws.left}</span>
-                    <label>LEFT</label>
-                  </div>
-                  <div className="w-stat">
-                    <span>{ws.goal}</span>
-                    <label>GOAL</label>
-                  </div>
-                </div>
-
-                <ul className="weekly-habits-checklist">
-                  {DEFAULT_WEEKLY_HABITS.slice(0, 10).map((habitName, habitIdx) => {
-                    const isChecked = !!checks[habitIdx];
-
-                    return (
-                      <li
-                        key={habitIdx}
-                        className="weekly-habit-item"
-                        onClick={() => onToggleWeeklyHabit(w, habitIdx)}
-                      >
-                        <input
-                          type="checkbox"
-                          className="weekly-habit-checkbox"
-                          checked={isChecked}
-                          onChange={() => {}}
-                        />
-                        <span className={`weekly-habit-text ${isChecked ? 'completed' : ''}`}>
-                          {habitName}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            );
-          })}
-        </section>
+          );
+        })}
       </div>
-    </div>
+
+      {/* 5-Week Interactive Cards Grid */}
+      <section className="weekly-grid">
+        {[1, 2, 3, 4, 5].map((w, idx) => {
+          if (activeWeekFilter !== 'all' && activeWeekFilter !== String(w)) return null;
+
+          const ws = weekStats[idx];
+          const checks = currentMonthChecks[w] || [];
+          const color = WEEK_COLORS[idx];
+
+          return (
+            <div key={w} className="week-planner-card">
+              <div className="week-card-top">
+                <div>
+                  <h3 className="week-card-title" style={{ color }}>
+                    WEEK {w}
+                  </h3>
+                  <div className="week-card-kpis">
+                    <span className="week-kpi-chip tabular-nums">{ws.done} done</span>
+                    <span className="week-kpi-chip tabular-nums">{ws.left} left</span>
+                  </div>
+                </div>
+
+                <ProgressRing
+                  percentage={ws.pct}
+                  size={60}
+                  strokeWidth={6}
+                  color={color}
+                />
+              </div>
+
+              <ul className="weekly-checklist">
+                {weeklyHabitsList.map((habitName, habitIdx) => {
+                  const isChecked = !!checks[habitIdx];
+                  return (
+                    <li
+                      key={habitIdx}
+                      role="button"
+                      tabIndex={0}
+                      className={`weekly-check-row ${isChecked ? 'done' : ''}`}
+                      onClick={() => onToggleWeeklyHabit(w, habitIdx)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onToggleWeeklyHabit(w, habitIdx);
+                        }
+                      }}
+                    >
+                      <span
+                        className="weekly-check-box"
+                        style={
+                          isChecked
+                            ? { backgroundColor: color, borderColor: color, color: '#0b0c0e' }
+                            : undefined
+                        }
+                        aria-hidden="true"
+                      >
+                        <Check size={13} strokeWidth={3} />
+                      </span>
+                      <span className="weekly-check-label">{habitName}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </section>
+    </>
   );
 }

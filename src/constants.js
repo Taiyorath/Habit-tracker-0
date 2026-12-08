@@ -46,4 +46,4 @@ export const MONTH_NAMES = [
 
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-export const WEEK_COLORS = ["#ec4899", "#a855f7", "#3b82f6", "#10b981", "#f97316"];
+export const WEEK_COLORS = ["#b4f469", "#ff9533", "#ffffff", "#8ae84b", "#ffb347"];

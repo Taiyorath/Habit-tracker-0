@@ -1,51 +1,58 @@
 import React from 'react';
-import { Calendar, CheckSquare, BarChart2, SlidersHorizontal } from 'lucide-react';
+import { CheckCircle2, Grid3X3, Target, BarChart3, SlidersHorizontal } from 'lucide-react';
 
 export default function MobileBottomNav({
-  activeTab,
-  setActiveTab,
-  onToggleCharts,
-  onToggleControls
+  activePage,
+  setActivePage,
+  onOpenOptions
 }) {
+  const goTo = (page) => {
+    setActivePage(page);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
-    <nav className="mobile-bottom-nav">
+    <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
       <button
         type="button"
-        className={`mobile-nav-btn ${activeTab === 'daily' ? 'active' : ''}`}
-        onClick={() => {
-          setActiveTab('daily');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        className={`mobile-nav-item ${activePage === 'today' ? 'active' : ''}`}
+        onClick={() => goTo('today')}
       >
-        <Calendar size={20} />
-        <span>Daily</span>
+        <CheckCircle2 size={20} />
+        <span>Today</span>
       </button>
 
       <button
         type="button"
-        className={`mobile-nav-btn ${activeTab === 'weekly' ? 'active' : ''}`}
-        onClick={() => {
-          setActiveTab('weekly');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
+        className={`mobile-nav-item ${activePage === 'matrix' ? 'active' : ''}`}
+        onClick={() => goTo('matrix')}
       >
-        <CheckSquare size={20} />
+        <Grid3X3 size={20} />
+        <span>Matrix</span>
+      </button>
+
+      <button
+        type="button"
+        className={`mobile-nav-item ${activePage === 'weekly' ? 'active' : ''}`}
+        onClick={() => goTo('weekly')}
+      >
+        <Target size={20} />
         <span>Weekly</span>
       </button>
 
       <button
         type="button"
-        className="mobile-nav-btn"
-        onClick={onToggleCharts}
+        className={`mobile-nav-item ${activePage === 'insights' ? 'active' : ''}`}
+        onClick={() => goTo('insights')}
       >
-        <BarChart2 size={20} />
-        <span>Charts</span>
+        <BarChart3 size={20} />
+        <span>Insights</span>
       </button>
 
       <button
         type="button"
-        className="mobile-nav-btn"
-        onClick={onToggleControls}
+        className="mobile-nav-item"
+        onClick={onOpenOptions}
       >
         <SlidersHorizontal size={20} />
         <span>Options</span>

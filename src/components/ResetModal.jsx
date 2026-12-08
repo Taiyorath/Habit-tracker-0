@@ -1,4 +1,5 @@
 import React from 'react';
+import { X, AlertTriangle } from 'lucide-react';
 import { MONTH_NAMES } from '../constants';
 
 export default function ResetModal({
@@ -10,34 +11,49 @@ export default function ResetModal({
 }) {
   if (!isOpen) return null;
 
+  const monthLabel = MONTH_NAMES[currentMonth].charAt(0) + MONTH_NAMES[currentMonth].slice(1).toLowerCase();
+
   return (
-    <div className="modal-overlay active">
-      <div className="modal-card">
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
-          <h3>Reset Habit Tracker</h3>
-          <button onClick={onClose} className="btn-close-modal" aria-label="Close modal">&times;</button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <AlertTriangle size={18} color="#fb7185" />
+            <h3>Reset Month Check-ins</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="modal-close-btn"
+            aria-label="Close modal"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <div className="modal-body">
-          <p>
-            Are you sure you want to reset this habit tracker? This will clear all habit checkmarks for <strong>{MONTH_NAMES[currentMonth]} {currentYear}</strong>.
+          <p style={{ fontSize: 14, lineHeight: 1.55, color: 'var(--text-primary)' }}>
+            Are you sure you want to clear all daily and weekly checkmarks for{' '}
+            <strong>{monthLabel} {currentYear}</strong>?
           </p>
-          <p style={{ marginTop: '8px', fontSize: '12px', color: 'var(--text-dim)' }}>
-            Your habit list and other months will stay intact.
+          <p style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
+            Your habit list and records from other months will remain untouched.
           </p>
         </div>
 
         <div className="modal-footer">
-          <button type="button" onClick={onClose} className="btn-secondary">Cancel</button>
+          <button type="button" onClick={onClose} className="btn btn-ghost">
+            Cancel
+          </button>
           <button
             type="button"
             onClick={() => {
               onConfirmReset();
               onClose();
             }}
-            className="btn-danger"
+            className="btn btn-danger"
           >
-            Yes, Reset Month
+            Reset Month
           </button>
         </div>
       </div>
