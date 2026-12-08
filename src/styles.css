@@ -2384,6 +2384,12 @@ button:focus-visible {
     grid-template-columns: repeat(2, 1fr);
   }
 
+  .matrix-mode-tabs .filter-chip {
+    white-space: nowrap;
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+
   .matrix-top-actions {
     width: 100%;
     display: grid;

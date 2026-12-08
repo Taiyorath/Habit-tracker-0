@@ -41,17 +41,25 @@
 
 ## 🖥️ Web (Desktop) Screenshots
 
-> Desktop workspace featuring a persistent left navigation rail, sticky top action bar, live progress rings, interactive matrix boards, and Chart.js analytics.
+> Matte obsidian (`#0b0c0e` / `#16171b`), volt-lime (`#b4f469`), and tangerine (`#ff9533`) bento workspace featuring a slim left icon rail, top capsule navigation pills, live progress rings, contribution matrix boards, and interactive visualizations.
 
-### 1. Desktop Dashboard & Habit Tracking
-![Desktop Master Dashboard](pics/real_desktop_dashboard.png)
-*Desktop view with daily check-ins, progress tracking, charts, and top habits leaderboard.*
+### 1. Today Focus Dashboard
+![Desktop Today Focus Dashboard](pics/real_desktop_dashboard.png)
+*Today Progress ring, 7-Day Pulse dot equalizer, Streak Timeline capsules, and interactive daily habit cards.*
 
-### 2. Desktop Weekly Goals & Milestones
+### 2. Full Month Matrix Board
+![Desktop Full Month Matrix](pics/real_desktop_matrix.png)
+*All 31 days per habit rendered cleanly across one horizontal strip with color-coded weeks and streak badges.*
+
+### 3. Weekly Goals & Capsule Breakdown
 ![Desktop Weekly Habits View](pics/real_desktop_weekly.png)
-*5-week milestone planner with per-week progress tracking and weekly goal checklists.*
+*Weekly summary ring, Week-by-Week dual-capsule stem chart, week filter pills, and 5 weekly goal cards.*
 
-### 3. Desktop Habit Editor & Cloud Sign-In
+### 4. Insights & Habits Timeline
+![Desktop Insights View](pics/real_desktop_insights.png)
+*Dual-line completion sparkline, monthly dot-matrix equalizer, weekly output stems, and capsule Habits Timeline.*
+
+### 5. Habit Editor & Cloud Sign-In
 | Add / Edit Habit Modal | Authentication & Guest Mode |
 | :---: | :---: |
 | ![Add Habit Modal](pics/real_desktop_modal.png) | ![Auth Screen](pics/real_desktop_auth.png) |
@@ -60,17 +68,22 @@
 
 ## 📱 Mobile Screenshots
 
-> Mobile-first layout (`< 1024px`) with a fixed 5-tab bottom navigation dock, safe-area padding, bottom-sheet modals, and zero horizontal overflow.
+> Mobile-first layout (`< 1024px`) with a floating 5-tab bottom pill dock, safe-area padding, bottom-sheet modals, and zero horizontal overflow.
 
-| Today / Mobile Dashboard | Mobile Weekly Goals |
+| Today Focus (Mobile) | Month Matrix — Week View |
 | :---: | :---: |
-| ![Mobile Dashboard](pics/real_mobile_dashboard.png) | ![Mobile Weekly View](pics/real_mobile_weekly.png) |
-| *Thumb-friendly daily cards, streak pills & progress tracking* | *Week selector pills & interactive weekly checklists* |
+| ![Mobile Today Focus](pics/real_mobile_dashboard.png) | ![Mobile Month Matrix](pics/real_mobile_matrix.png) |
+| *Today progress ring, 7-day pulse & streak capsules* | *Full habit names & 7 tappable day tiles with zero horizontal scroll* |
 
-| Mobile Analytics & Insights | Mobile Options & Period Drawer |
+| Mobile Weekly Goals | Mobile Insights & Analytics |
 | :---: | :---: |
-| ![Mobile Analytics](pics/real_mobile_charts.png) | ![Mobile Options Drawer](pics/real_mobile_options.png) |
-| *Responsive KPIs, completion curves & bar breakdowns* | *Date picker, month/year switcher, Save & Reset* |
+| ![Mobile Weekly View](pics/real_mobile_weekly.png) | ![Mobile Insights](pics/real_mobile_charts.png) |
+| *Week filter pills & interactive weekly checklists* | *Responsive sparklines, dot equalizer & stem capsules* |
+
+| Mobile Options, Period & PWA Install Drawer |
+| :---: |
+| ![Mobile Options Drawer](pics/real_mobile_options.png) |
+| *Account sync, date/month/year switcher, Add to Home Screen & Reset* |
 
 ---
 
@@ -119,8 +132,8 @@ HabitOS features a matte obsidian (`#0b0c0e` / `#16171b`), volt-lime (`#b4f469`)
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/Taiyorath/habit.git
-cd habit
+git clone https://github.com/Taiyorath/Habit-tracker-0.git
+cd Habit-tracker-0
 ```
 
 ### 2. Single-Command Launch (Recommended)
